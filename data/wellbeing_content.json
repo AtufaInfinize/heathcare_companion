@@ -1,0 +1,269 @@
+{
+  "categories": {
+    "mindfulness": {
+      "description": "Practices that cultivate present-moment awareness and calm",
+      "items": [
+        {
+          "id": "mind-001",
+          "title": "5-Minute Box Breathing",
+          "description": "Inhale for 4 counts, hold 4, exhale 4, hold 4. Repeat for 5 minutes. This activates the parasympathetic nervous system and reduces cortisol levels.",
+          "duration_minutes": 5,
+          "tags": ["breathing", "stress-relief", "quick"],
+          "source": "Harvard Health Publishing"
+        },
+        {
+          "id": "mind-002",
+          "title": "Body Scan Meditation",
+          "description": "Lie down comfortably and bring awareness to each body part from toes to head, noticing sensations without judgment. Helps release stored tension.",
+          "duration_minutes": 15,
+          "tags": ["meditation", "relaxation", "body-awareness"],
+          "source": "MBSR Program — Jon Kabat-Zinn"
+        },
+        {
+          "id": "mind-003",
+          "title": "Gratitude Journaling",
+          "description": "Write down 3 things you are grateful for today. Research shows this practice boosts mood and life satisfaction over time.",
+          "duration_minutes": 10,
+          "tags": ["journaling", "positivity", "reflection"],
+          "source": "Emmons & McCullough (2003)"
+        },
+        {
+          "id": "mind-004",
+          "title": "Mindful Walking",
+          "description": "Take a slow 10-minute walk focusing entirely on the sensation of each step, your breathing, and the environment. Leave your phone behind.",
+          "duration_minutes": 10,
+          "tags": ["walking", "awareness", "outdoors"],
+          "source": "Thich Nhat Hanh — Peace Is Every Step"
+        }
+      ]
+    },
+    "exercise": {
+      "description": "Physical activities to boost endorphins and overall energy",
+      "items": [
+        {
+          "id": "exer-001",
+          "title": "Morning Stretch Routine",
+          "description": "A gentle 10-minute stretching sequence targeting neck, shoulders, back, and legs. Improves blood flow and reduces morning stiffness.",
+          "duration_minutes": 10,
+          "tags": ["stretching", "morning", "gentle"],
+          "source": "American College of Sports Medicine"
+        },
+        {
+          "id": "exer-002",
+          "title": "20-Minute Brisk Walk",
+          "description": "Walk at a pace where you can talk but not sing. Even short bouts of aerobic activity significantly improve mood and cognitive function.",
+          "duration_minutes": 20,
+          "tags": ["walking", "cardio", "outdoors"],
+          "source": "WHO Physical Activity Guidelines"
+        },
+        {
+          "id": "exer-003",
+          "title": "Desk-Friendly Movement Breaks",
+          "description": "Every 45 minutes, stand up and do 1 minute of arm circles, 1 minute of squats, and 1 minute of gentle twists. Breaks up sedentary time.",
+          "duration_minutes": 3,
+          "tags": ["desk", "quick", "micro-break"],
+          "source": "Mayo Clinic"
+        },
+        {
+          "id": "exer-004",
+          "title": "Yoga Sun Salutation Flow",
+          "description": "Perform 5 rounds of Sun Salutation A. Combines strength, flexibility, and breathwork. Suitable for all levels with modifications.",
+          "duration_minutes": 15,
+          "tags": ["yoga", "full-body", "flexibility"],
+          "source": "Yoga Journal"
+        }
+      ]
+    },
+    "sleep": {
+      "description": "Strategies and habits for better rest and recovery",
+      "items": [
+        {
+          "id": "sleep-001",
+          "title": "Digital Sunset Protocol",
+          "description": "Turn off screens 60 minutes before bed. Use this time for light reading, gentle stretching, or conversation. Blue light suppresses melatonin production.",
+          "duration_minutes": 60,
+          "tags": ["screen-time", "evening", "routine"],
+          "source": "Sleep Foundation"
+        },
+        {
+          "id": "sleep-002",
+          "title": "4-7-8 Sleep Breathing",
+          "description": "Inhale through nose for 4 counts, hold for 7, exhale through mouth for 8. Repeat 4 cycles. Acts as a natural tranquilizer for the nervous system.",
+          "duration_minutes": 5,
+          "tags": ["breathing", "bedtime", "quick"],
+          "source": "Dr. Andrew Weil"
+        },
+        {
+          "id": "sleep-003",
+          "title": "Consistent Sleep Schedule",
+          "description": "Go to bed and wake up at the same time every day, including weekends. This anchors your circadian rhythm and improves sleep quality within 2 weeks.",
+          "duration_minutes": 0,
+          "tags": ["habit", "circadian", "long-term"],
+          "source": "Matthew Walker — Why We Sleep"
+        },
+        {
+          "id": "sleep-004",
+          "title": "Worry Dump Notepad",
+          "description": "Keep a notepad by your bed. Before sleeping, write down anything on your mind — tasks, worries, ideas. Externalizing thoughts reduces rumination.",
+          "duration_minutes": 5,
+          "tags": ["journaling", "anxiety", "bedtime"],
+          "source": "CBT-I Protocol"
+        }
+      ]
+    },
+    "nutrition": {
+      "description": "Simple dietary adjustments to support mental and physical health",
+      "items": [
+        {
+          "id": "nutr-001",
+          "title": "Hydration Check-In",
+          "description": "Aim for 8 glasses of water today. Set 3 reminders. Even mild dehydration (1-2%) impairs mood, concentration, and increases headache frequency.",
+          "duration_minutes": 1,
+          "tags": ["water", "habit", "quick"],
+          "source": "European Journal of Nutrition"
+        },
+        {
+          "id": "nutr-002",
+          "title": "Omega-3 Rich Meal",
+          "description": "Include fatty fish (salmon, mackerel), walnuts, or flaxseeds in one meal today. Omega-3s support brain health and have anti-inflammatory effects.",
+          "duration_minutes": 30,
+          "tags": ["brain-food", "cooking", "anti-inflammatory"],
+          "source": "Harvard T.H. Chan School of Public Health"
+        },
+        {
+          "id": "nutr-003",
+          "title": "Mindful Eating Practice",
+          "description": "For one meal, eat without screens. Chew slowly, notice flavors and textures. This improves digestion and satisfaction while reducing overeating.",
+          "duration_minutes": 20,
+          "tags": ["mindful", "habit", "digestion"],
+          "source": "The Center for Mindful Eating"
+        },
+        {
+          "id": "nutr-004",
+          "title": "Mood-Boosting Snack Prep",
+          "description": "Prepare snacks with complex carbs + protein: apple with almond butter, whole-grain crackers with hummus. Stabilizes blood sugar and serotonin.",
+          "duration_minutes": 10,
+          "tags": ["snacks", "prep", "blood-sugar"],
+          "source": "American Dietetic Association"
+        }
+      ]
+    },
+    "social": {
+      "description": "Connection and relationship-building activities",
+      "items": [
+        {
+          "id": "soc-001",
+          "title": "Reach Out to a Friend",
+          "description": "Send a short voice message or text to someone you haven't spoken to recently. Social connection is one of the strongest predictors of wellbeing.",
+          "duration_minutes": 5,
+          "tags": ["connection", "quick", "friendship"],
+          "source": "Holt-Lunstad et al. (2010) — Meta-Analysis"
+        },
+        {
+          "id": "soc-002",
+          "title": "Active Listening Practice",
+          "description": "In your next conversation, practice full attention: put away devices, maintain eye contact, reflect back what you hear before responding.",
+          "duration_minutes": 15,
+          "tags": ["communication", "relationships", "empathy"],
+          "source": "Carl Rogers — Person-Centered Therapy"
+        },
+        {
+          "id": "soc-003",
+          "title": "Random Act of Kindness",
+          "description": "Do one small unexpected kind thing today — hold a door, write a thank-you note, buy a colleague coffee. Kindness triggers oxytocin release.",
+          "duration_minutes": 5,
+          "tags": ["kindness", "oxytocin", "quick"],
+          "source": "Lyubomirsky (2005) — Happiness Interventions"
+        },
+        {
+          "id": "soc-004",
+          "title": "Digital-Free Dinner",
+          "description": "Share a meal with family or a friend with all devices in another room. Uninterrupted meals strengthen bonds and improve conversation quality.",
+          "duration_minutes": 45,
+          "tags": ["family", "dinner", "screen-free"],
+          "source": "Stanford Center on Longevity"
+        }
+      ]
+    },
+    "productivity": {
+      "description": "Strategies for focused work with sustainable energy",
+      "items": [
+        {
+          "id": "prod-001",
+          "title": "Pomodoro Focus Block",
+          "description": "Work for 25 minutes, break for 5. After 4 cycles, take a 20-minute break. Constraining focus windows reduces decision fatigue and improves output.",
+          "duration_minutes": 30,
+          "tags": ["focus", "time-management", "technique"],
+          "source": "Francesco Cirillo — The Pomodoro Technique"
+        },
+        {
+          "id": "prod-002",
+          "title": "Top-3 Priority List",
+          "description": "Write down the 3 most important tasks for today. Do the hardest one first while energy is highest. Completing even one creates momentum.",
+          "duration_minutes": 5,
+          "tags": ["planning", "morning", "prioritization"],
+          "source": "Eisenhower Matrix / Eat That Frog"
+        },
+        {
+          "id": "prod-003",
+          "title": "Environment Design",
+          "description": "Spend 5 minutes preparing your workspace: clear clutter, set out needed materials, close unnecessary browser tabs. Environment shapes behavior more than willpower.",
+          "duration_minutes": 5,
+          "tags": ["workspace", "habit", "quick"],
+          "source": "James Clear — Atomic Habits"
+        }
+      ]
+    },
+    "relaxation": {
+      "description": "Deliberate rest and downtime activities",
+      "items": [
+        {
+          "id": "relax-001",
+          "title": "Progressive Muscle Relaxation",
+          "description": "Tense each muscle group for 5 seconds, then release for 10. Work from feet to face. Excellent for physical tension from stress.",
+          "duration_minutes": 15,
+          "tags": ["tension-release", "body", "evening"],
+          "source": "Edmund Jacobson (1938) — PMR Protocol"
+        },
+        {
+          "id": "relax-002",
+          "title": "Nature Sound Bath",
+          "description": "Sit or lie down with eyes closed and listen to natural sounds (rain, forest, ocean) for 10 minutes. Nature sounds lower sympathetic nervous system activity.",
+          "duration_minutes": 10,
+          "tags": ["audio", "nature", "calming"],
+          "source": "Proceedings of the Royal Society B (2017)"
+        },
+        {
+          "id": "relax-003",
+          "title": "Creative Free Time",
+          "description": "Spend 20 minutes on a non-goal-oriented creative activity: doodling, playing an instrument, building something with your hands. Creativity restores mental energy.",
+          "duration_minutes": 20,
+          "tags": ["creativity", "hobby", "restoration"],
+          "source": "American Journal of Public Health (2010)"
+        },
+        {
+          "id": "relax-004",
+          "title": "Warm Bath or Shower Ritual",
+          "description": "Take a 10-minute warm bath or shower. Warm water reduces muscle tension and signals the body to prepare for rest. Add lavender for extra calm.",
+          "duration_minutes": 10,
+          "tags": ["evening", "warmth", "self-care"],
+          "source": "Sleep Medicine Reviews (2019)"
+        }
+      ]
+    }
+  },
+  "safety_guidelines": {
+    "disclaimer": "This content is for general wellbeing purposes only and does not constitute medical, psychological, or therapeutic advice. If you are experiencing a mental health crisis, please contact a qualified professional or crisis helpline.",
+    "crisis_resources": [
+      {"name": "National Suicide Prevention Lifeline", "contact": "988 (US)"},
+      {"name": "Crisis Text Line", "contact": "Text HOME to 741741 (US)"},
+      {"name": "SAMHSA Helpline", "contact": "1-800-662-4357 (US)"}
+    ],
+    "excluded_advice": [
+      "Never recommend stopping prescribed medication",
+      "Never diagnose conditions",
+      "Never minimize expressions of self-harm or suicidal ideation",
+      "Always recommend professional help for clinical concerns"
+    ]
+  }
+}

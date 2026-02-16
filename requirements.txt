@@ -1,0 +1,28 @@
+# Core orchestration
+langgraph>=0.2.0
+langchain-core>=0.3.0
+langchain-community>=0.3.0
+
+# Model-agnostic LLM gateway (supports Bedrock, OpenAI, Anthropic, Ollama, …)
+litellm>=1.40.0
+
+# AWS Bedrock — text LLM via LiteLLM uses boto3 internally
+boto3>=1.35.73
+
+# Nova Sonic bidirectional streaming SDK
+aws-sdk-bedrock-runtime>=0.1.0
+smithy-aws-core>=0.1.0
+
+# Web API + WebSocket
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+websockets>=12.0
+
+# Data & validation
+pydantic>=2.7.0
+
+# Environment
+python-dotenv>=1.0.0
+
+# Testing
+pytest>=8.0.0

@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wellbeing Companion</title>
+<style>
+/* ── Reset & Variables ─────────────────────────────────────────── */
+:root {
+  --bg: #f4f7f6;
+  --surface: #ffffff;
+  --accent: #2a9d6e;
+  --accent-hover: #228b5a;
+  --accent-light: #e8f5ee;
+  --text: #1c1e21;
+  --text-secondary: #6b7280;
+  --border: #e5e7eb;
+  --user-bubble: #e8f5ee;
+  --assistant-bubble: #f3f0ff;
+  --accent-purple: #7c3aed;
+  --danger: #ef4444;
+  --radius: 14px;
+  --shadow: 0 1px 8px rgba(0,0,0,0.06);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  background: var(--bg); color: var(--text);
+  height: 100vh; display: flex; flex-direction: column;
+}
+
+/* ── Header ────────────────────────────────────────────────────── */
+.header {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 0.75rem 1.5rem; display: flex; align-items: center; gap: 1rem;
+  box-shadow: var(--shadow); z-index: 10;
+}
+.header .logo { font-size: 1.25rem; font-weight: 700; color: var(--accent); }
+.header .tagline { font-size: 0.8rem; color: var(--text-secondary); }
+
+/* ── Mode Tabs ─────────────────────────────────────────────────── */
+.tabs {
+  display: flex; gap: 0; margin-left: auto;
+  background: var(--bg); border-radius: 10px; padding: 3px;
+}
+.tab-btn {
+  border: none; background: transparent; padding: 0.5rem 1.25rem;
+  font-size: 0.85rem; font-weight: 600; cursor: pointer;
+  border-radius: 8px; color: var(--text-secondary); transition: all 0.2s;
+}
+.tab-btn.active { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+.tab-btn:hover:not(.active) { color: var(--text); }
+.tab-btn svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+
+/* ── Main Area ─────────────────────────────────────────────────── */
+.main { flex: 1; display: flex; overflow: hidden; }
+.panel { flex: 1; display: none; flex-direction: column; overflow: hidden; }
+.panel.active { display: flex; }
+
+/* ── Chat Panel ────────────────────────────────────────────────── */
+.chat-messages {
+  flex: 1; overflow-y: auto; padding: 1.5rem;
+  display: flex; flex-direction: column; gap: 1rem;
+}
+.msg { max-width: 75%; display: flex; flex-direction: column; gap: 0.25rem; animation: fadeIn 0.25s ease; }
+.msg.user { align-self: flex-end; }
+.msg.assistant { align-self: flex-start; }
+.msg .bubble {
+  padding: 0.85rem 1.1rem; border-radius: var(--radius); font-size: 0.92rem; line-height: 1.55;
+  word-wrap: break-word;
+}
+.msg.user .bubble { background: var(--user-bubble); border-bottom-right-radius: 4px; }
+.msg.assistant .bubble { background: var(--assistant-bubble); border-bottom-left-radius: 4px; }
+.msg .meta { font-size: 0.7rem; color: var(--text-secondary); padding: 0 0.25rem; }
+.msg.user .meta { text-align: right; }
+
+.welcome-msg {
+  text-align: center; padding: 3rem 1.5rem; color: var(--text-secondary);
+  display: flex; flex-direction: column; align-items: center; gap: 0.75rem;
+  flex: 1; justify-content: center;
+}
+.welcome-msg .icon { font-size: 3rem; }
+.welcome-msg h2 { font-size: 1.2rem; color: var(--text); font-weight: 600; }
+.welcome-msg p { font-size: 0.9rem; max-width: 400px; line-height: 1.5; }
+
+/* ── Thinking Indicator (typewriter streaming text) ───────────── */
+.thinking-indicator {
+  display: flex; align-items: center; gap: 0.6rem;
+  font-size: 0.88rem; color: var(--text-secondary);
+}
+.thinking-indicator .dots { display: inline-flex; gap: 4px; flex-shrink: 0; }
+.thinking-indicator .dots span {
+  width: 5px; height: 5px; background: var(--accent); border-radius: 50%;
+  animation: dotBounce 1.4s infinite;
+}
+.thinking-indicator .dots span:nth-child(2) { animation-delay: 0.2s; }
+.thinking-indicator .dots span:nth-child(3) { animation-delay: 0.4s; }
+.thinking-status {
+  display: inline;
+}
+.thinking-cursor {
+  display: inline-block; width: 2px; height: 1em;
+  background: var(--accent); margin-left: 1px;
+  animation: blink 0.7s step-end infinite; vertical-align: text-bottom;
+}
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+/* ── Plan Card ─────────────────────────────────────────────────── */
+.plan-card {
+  background: var(--accent-light); border-radius: var(--radius);
+  padding: 1rem 1.25rem; margin-top: 0.5rem; max-width: 75%;
+  animation: fadeIn 0.3s ease;
+}
+.plan-card .plan-header { font-size: 0.85rem; font-weight: 700; color: var(--accent); margin-bottom: 0.6rem; }
+.plan-card .action-item { margin-bottom: 0.6rem; }
+.plan-card .action-title { font-weight: 600; font-size: 0.88rem; }
+.plan-card .action-time { font-size: 0.75rem; color: var(--text-secondary); }
+.plan-card .action-why { font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.15rem; line-height: 1.4; }
+.plan-card .plan-overall, .plan-inline .plan-overall { font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid rgba(0,0,0,0.08); line-height: 1.4; font-style: italic; }
+
+/* ── Inline Plan (highlighted card inside assistant bubble) ──── */
+.plan-inline {
+  margin-top: 0.75rem; padding: 0.85rem 1rem;
+  background: var(--accent-light); border-radius: 10px;
+  border-left: 3px solid var(--accent);
+}
+.plan-inline .plan-header {
+  font-size: 0.82rem; font-weight: 700; color: var(--accent);
+  margin-bottom: 0.6rem; text-transform: uppercase; letter-spacing: 0.03em;
+}
+.plan-inline .action-item { margin-bottom: 0.6rem; }
+.plan-inline .action-title { font-weight: 600; font-size: 0.88rem; color: var(--text); }
+.plan-inline .action-time { font-size: 0.75rem; color: var(--accent); font-weight: 500; }
+.plan-inline .action-why { font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.15rem; line-height: 1.4; }
+
+/* ── Sentiment Badge ───────────────────────────────────────────── */
+.sentiment-badge {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  background: #fef3c7; border-radius: 20px; padding: 0.3rem 0.75rem;
+  font-size: 0.75rem; color: #92400e; margin-top: 0.25rem;
+}
+
+/* ── Chat Input ────────────────────────────────────────────────── */
+.chat-input-area {
+  padding: 1rem 1.5rem; background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.chat-form { display: flex; gap: 0.5rem; max-width: 800px; margin: 0 auto; }
+.chat-form textarea {
+  flex: 1; resize: none; border: 1.5px solid var(--border); border-radius: 12px;
+  padding: 0.75rem 1rem; font-size: 0.92rem; font-family: inherit;
+  outline: none; transition: border-color 0.2s; min-height: 44px; max-height: 120px;
+}
+.chat-form textarea:focus { border-color: var(--accent); }
+.chat-form textarea::placeholder { color: var(--text-secondary); }
+.send-btn {
+  border: none; background: var(--accent); color: #fff; border-radius: 12px;
+  width: 44px; height: 44px; cursor: pointer; display: flex;
+  align-items: center; justify-content: center; transition: background 0.2s;
+  flex-shrink: 0;
+}
+.send-btn:hover { background: var(--accent-hover); }
+.send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.send-btn svg { width: 20px; height: 20px; }
+
+/* ── Options Bar ───────────────────────────────────────────────── */
+.options-bar {
+  display: flex; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap;
+  max-width: 800px; margin-left: auto; margin-right: auto;
+}
+.opt-chip {
+  font-size: 0.78rem; padding: 0.3rem 0.7rem; border-radius: 20px;
+  border: 1px solid var(--border); background: var(--surface);
+  cursor: pointer; color: var(--text-secondary); transition: all 0.2s;
+}
+.opt-chip:hover, .opt-chip.selected { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+.opt-chip select {
+  border: none; background: transparent; font-size: 0.78rem;
+  color: inherit; cursor: pointer; outline: none; font-family: inherit;
+}
+
+/* ── Voice Panel ───────────────────────────────────────────────── */
+.voice-center {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1.5rem; padding: 2rem;
+}
+.voice-ring {
+  width: 180px; height: 180px; border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-light) 0%, transparent 70%);
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.3s;
+}
+.voice-ring.listening {
+  background: radial-gradient(circle, rgba(42,157,110,0.2) 0%, transparent 70%);
+  animation: breathe 2s ease-in-out infinite;
+}
+.voice-ring.speaking {
+  background: radial-gradient(circle, rgba(124,58,237,0.15) 0%, transparent 70%);
+  animation: breathe 1.5s ease-in-out infinite;
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+.voice-btn {
+  width: 90px; height: 90px; border-radius: 50%;
+  border: none; cursor: pointer; font-size: 2rem;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s; box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+}
+.voice-btn.idle { background: var(--accent); color: #fff; }
+.voice-btn.recording { background: var(--danger); color: #fff; animation: pulse 1.5s infinite; }
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.4); }
+  50% { box-shadow: 0 0 0 16px rgba(239,68,68,0); }
+}
+.voice-btn svg { width: 36px; height: 36px; }
+.voice-status { font-size: 0.9rem; color: var(--text-secondary); min-height: 1.4em; text-align: center; }
+.voice-controls { display: flex; gap: 1rem; align-items: center; }
+.voice-end-btn {
+  border: none; background: var(--bg); color: var(--text-secondary);
+  border-radius: 10px; padding: 0.5rem 1.25rem; font-size: 0.85rem;
+  cursor: pointer; font-weight: 500; transition: all 0.2s;
+}
+.voice-end-btn:hover { background: #ddd; }
+.voice-end-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* ── Voice Transcript ──────────────────────────────────────────── */
+.voice-transcript {
+  width: 100%; max-width: 550px; max-height: 250px;
+  overflow-y: auto; margin-top: 0.5rem;
+}
+.vt-msg { padding: 0.5rem 0; font-size: 0.88rem; line-height: 1.5; }
+.vt-role { font-weight: 700; font-size: 0.7rem; text-transform: uppercase; margin-bottom: 0.1rem; }
+.vt-role.user { color: var(--accent); }
+.vt-role.assistant { color: var(--accent-purple); }
+
+/* ── Visualiser bars ───────────────────────────────────────────── */
+.vis-bars {
+  display: flex; align-items: center; justify-content: center;
+  gap: 3px; height: 40px; margin-bottom: 0.5rem;
+}
+.vis-bars .bar {
+  width: 3px; background: var(--accent); border-radius: 2px;
+  transition: height 0.06s; height: 4px;
+}
+
+/* ── Animations ────────────────────────────────────────────────── */
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ── Loading dots ──────────────────────────────────────────────── */
+.typing-indicator { display: flex; gap: 5px; padding: 0.85rem 1.1rem; }
+.typing-indicator span {
+  width: 8px; height: 8px; background: var(--accent); border-radius: 50%;
+  animation: dotBounce 1.4s infinite;
+}
+.typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+.typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dotBounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-6px); opacity: 1; }
+}
+
+/* ── Stats Panel ──────────────────────────────────────────────── */
+.stats-container {
+  flex: 1; overflow-y: auto; padding: 1.5rem;
+  display: flex; flex-direction: column; gap: 1.25rem;
+  max-width: 900px; margin: 0 auto; width: 100%;
+}
+.stats-empty {
+  text-align: center; padding: 3rem 1.5rem; color: var(--text-secondary);
+  display: flex; flex-direction: column; align-items: center; gap: 0.75rem;
+  flex: 1; justify-content: center;
+}
+.stats-empty .icon { font-size: 3rem; }
+.stats-empty h2 { font-size: 1.2rem; color: var(--text); font-weight: 600; }
+.stats-empty p { font-size: 0.9rem; max-width: 400px; line-height: 1.5; }
+.stats-card {
+  background: var(--surface); border-radius: var(--radius);
+  padding: 1.25rem 1.5rem; box-shadow: var(--shadow);
+  animation: fadeIn 0.25s ease;
+}
+.stats-card h3 {
+  font-size: 0.95rem; font-weight: 700; color: var(--accent);
+  margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;
+}
+.stats-card h3 svg { width: 18px; height: 18px; flex-shrink: 0; }
+.stats-metrics { display: flex; gap: 1rem; flex-wrap: wrap; }
+.stat-metric {
+  flex: 1; min-width: 100px; text-align: center;
+  padding: 0.75rem; background: var(--bg); border-radius: 10px;
+}
+.stat-metric .value { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+.stat-metric .label { font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.2rem; }
+.sentiment-item { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+.sentiment-item:last-child { border-bottom: none; }
+.sentiment-item .emotion-row { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.35rem; }
+.sentiment-item .emotion-label { font-weight: 600; font-size: 0.9rem; text-transform: capitalize; min-width: 90px; }
+.sentiment-item .intensity-bar { flex: 1; height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; max-width: 200px; }
+.sentiment-item .intensity-fill { height: 100%; border-radius: 4px; transition: width 0.3s ease; }
+.sentiment-item .intensity-value { font-size: 0.8rem; color: var(--text-secondary); min-width: 40px; }
+.sentiment-item .themes { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.25rem; }
+.sentiment-item .theme-tag { font-size: 0.72rem; padding: 0.15rem 0.5rem; border-radius: 12px; background: var(--accent-light); color: var(--accent); }
+.sentiment-item .timestamp { font-size: 0.7rem; color: var(--text-secondary); margin-top: 0.25rem; }
+.perf-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.perf-table th { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 2px solid var(--border); color: var(--text-secondary); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+.perf-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
+.perf-table .duration-bar { display: inline-block; height: 6px; border-radius: 3px; background: var(--accent); margin-right: 0.5rem; vertical-align: middle; }
+.guardrail-item { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+.guardrail-item:last-child { border-bottom: none; }
+.guardrail-status { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; flex-shrink: 0; }
+.guardrail-status.passed { background: #d1fae5; color: #065f46; }
+.guardrail-status.flagged { background: #fee2e2; color: #991b1b; }
+.guardrail-pass-rate { font-size: 2rem; font-weight: 700; }
+.guardrail-pass-rate.high { color: var(--accent); }
+.guardrail-pass-rate.low { color: var(--danger); }
+.stats-plan-item { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+.stats-plan-item:last-child { border-bottom: none; }
+.stats-plan-item .plan-turn-label { font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 0.35rem; }
+.stats-action { margin: 0.35rem 0 0.35rem 0.75rem; }
+.stats-action .action-title { font-weight: 600; font-size: 0.88rem; }
+.stats-action .action-meta { font-size: 0.78rem; color: var(--text-secondary); display: flex; gap: 0.75rem; margin-top: 0.15rem; }
+.stats-action .action-reasoning { font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.15rem; line-height: 1.4; }
+.stats-session-picker { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.session-pick-btn {
+  flex: 1; padding: 0.6rem 1rem; border: 1.5px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text-secondary); font-size: 0.82rem; font-weight: 600;
+  cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+}
+.session-pick-btn:hover { border-color: var(--accent); color: var(--text); }
+.session-pick-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.session-pick-btn .pick-icon { font-size: 1rem; }
+.stats-mode-badge {
+  display: inline-block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+  padding: 0.15rem 0.5rem; border-radius: 6px; margin-left: 0.5rem; vertical-align: middle;
+}
+.stats-mode-badge.chat { background: var(--accent); color: #fff; }
+.stats-mode-badge.voice { background: #8b5cf6; color: #fff; }
+.session-browser { margin-bottom: 1rem; }
+.session-browser-label { font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem; }
+.session-browser-list { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.4rem; }
+.session-browser-list::-webkit-scrollbar { height: 4px; }
+.session-browser-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.session-card {
+  flex-shrink: 0; display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.5rem 0.75rem; border: 1.5px solid var(--border); border-radius: 10px;
+  background: var(--surface); cursor: pointer; transition: all 0.2s ease;
+  text-align: left; min-width: 140px;
+}
+.session-card:hover { border-color: var(--accent); }
+.session-card.active { background: var(--accent); border-color: var(--accent); }
+.session-card.active .sc-label, .session-card.active .sc-meta { color: #fff; }
+.session-card .sc-icon { font-size: 1.1rem; flex-shrink: 0; }
+.session-card .sc-info { display: flex; flex-direction: column; }
+.session-card .sc-label { font-size: 0.78rem; font-weight: 600; color: var(--text); white-space: nowrap; }
+.session-card .sc-meta { font-size: 0.68rem; color: var(--text-secondary); white-space: nowrap; }
+
+/* ── Responsive ────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .msg { max-width: 90%; }
+  .plan-card { max-width: 90%; }
+  .header { padding: 0.6rem 1rem; }
+  .chat-input-area { padding: 0.75rem 1rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────────────── -->
+<div class="header">
+  <div>
+    <div class="logo">Wellbeing Companion</div>
+    <div class="tagline">Your personal wellbeing partner</div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="chat" onclick="switchTab('chat')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Chat
+    </button>
+    <button class="tab-btn" data-tab="voice" onclick="switchTab('voice')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      Voice
+    </button>
+    <button class="tab-btn" data-tab="stats" onclick="switchTab('stats')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+      Stats
+    </button>
+  </div>
+</div>
+
+<!-- ── Main ────────────────────────────────────────────────────── -->
+<div class="main">
+
+  <!-- ── Chat Panel ──────────────────────────────────────────── -->
+  <div class="panel active" id="panel-chat">
+    <div class="chat-messages" id="chatMessages">
+      <div class="welcome-msg" id="welcomeMsg">
+        <div class="icon">&#127807;</div>
+        <h2>How are you feeling today?</h2>
+        <p>Share what's on your mind. I'll listen, respond with care, and suggest a simple plan for your day.</p>
+      </div>
+    </div>
+    <div class="chat-input-area">
+      <div class="options-bar">
+        <span class="opt-chip">
+          <select id="optMood">
+            <option value="">Mood...</option>
+            <option value="great">Great</option>
+            <option value="good">Good</option>
+            <option value="okay">Okay</option>
+            <option value="low">Low</option>
+            <option value="stressed">Stressed</option>
+            <option value="anxious">Anxious</option>
+            <option value="sad">Sad</option>
+          </select>
+        </span>
+        <span class="opt-chip">
+          <select id="optFocus">
+            <option value="">Focus area...</option>
+            <option value="mindfulness">Mindfulness</option>
+            <option value="exercise">Exercise</option>
+            <option value="sleep">Sleep</option>
+            <option value="nutrition">Nutrition</option>
+            <option value="social">Social</option>
+            <option value="productivity">Productivity</option>
+            <option value="relaxation">Relaxation</option>
+          </select>
+        </span>
+        <span class="opt-chip">
+          <select id="optTime">
+            <option value="">Time available...</option>
+            <option value="10">10 minutes</option>
+            <option value="20">20 minutes</option>
+            <option value="30">30 minutes</option>
+            <option value="60">1 hour</option>
+          </select>
+        </span>
+      </div>
+      <div class="chat-form">
+        <textarea id="chatInput" rows="1" placeholder="Tell me how you're feeling..." onkeydown="handleKey(event)"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Voice Panel ─────────────────────────────────────────── -->
+  <div class="panel" id="panel-voice">
+    <div class="voice-center">
+      <div class="vis-bars" id="visBars"></div>
+      <div class="voice-ring" id="voiceRing">
+        <button class="voice-btn idle" id="voiceBtn" onclick="toggleVoice()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+      </div>
+      <div class="voice-status" id="voiceStatus">Tap the microphone to start talking</div>
+      <div class="voice-controls">
+        <button class="voice-end-btn" id="voiceEndBtn" disabled onclick="endVoiceSession()">End Session</button>
+      </div>
+      <div class="voice-transcript" id="voiceTranscript"></div>
+    </div>
+  </div>
+
+  <!-- ── Stats Panel ──────────────────────────────────────────── -->
+  <div class="panel" id="panel-stats">
+    <div class="stats-container" id="statsContainer">
+      <div class="stats-empty">
+        <div class="icon">&#128202;</div>
+        <h2>Session Stats</h2>
+        <p>Start a conversation to see analytics about your session here.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ================================================================
+   CHAT MODE
+   ================================================================ */
+const API = location.origin;
+var chatSessionId = (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b=>b.toString(16).padStart(2,'0')).join('')).replace(/-/g, '');
+var voiceSessionId = null;
+var statsSessionId = null;
+
+/* ── Typewriter thinking messages while waiting for response ── */
+const THINKING_MSGS = [
+  'Listening carefully...',
+  'Analysing your mood...',
+  'Finding wellness activities...',
+  'Reviewing your wellbeing profile...',
+  'Preparing a personalised plan...',
+  'Checking safety guidelines...',
+  'Searching curated resources...',
+  'Considering your preferences...',
+  'Crafting a thoughtful response...',
+  'Matching activities to your needs...',
+  'Reviewing best practices...',
+  'Almost there...',
+];
+var thinkingTimer = null;
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+  if (tab === 'stats') loadStats();
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  const mood = document.getElementById('optMood').value || null;
+  const focus = document.getElementById('optFocus').value;
+  const time = document.getElementById('optTime').value;
+
+  // Remove welcome message
+  const welcome = document.getElementById('welcomeMsg');
+  if (welcome) welcome.remove();
+
+  // Show user bubble
+  appendChatMsg('user', text);
+  input.value = '';
+  input.style.height = 'auto';
+  document.getElementById('sendBtn').disabled = true;
+
+  // Show typing indicator
+  const typingId = showTyping();
+
+  try {
+    const payload = {
+      session_id: chatSessionId,
+      message: {
+        text: text,
+        mood: mood,
+        focus_areas: focus ? [focus] : [],
+        available_minutes: time ? parseInt(time) : null
+      }
+    };
+
+    const res = await fetch(`${API}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    removeTyping(typingId);
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Server error' }));
+      appendChatMsg('assistant', `Something went wrong: ${err.detail || res.statusText}`);
+      return;
+    }
+
+    const data = await res.json();
+
+    // Response with optional highlighted plan card
+    appendCombinedResponse(data.empathetic_reply, data.plan);
+
+    // Sentiment badge below the response
+    if (data.sentiment) {
+      appendSentiment(data.sentiment);
+    }
+
+  } catch (err) {
+    removeTyping(typingId);
+    appendChatMsg('assistant', `Connection error: ${err.message}`);
+  } finally {
+    document.getElementById('sendBtn').disabled = false;
+    document.getElementById('chatInput').focus();
+  }
+}
+
+function appendChatMsg(role, text) {
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  div.innerHTML = `<div class="bubble">${escapeHtml(text)}</div><div class="meta">${time}</div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function appendSentiment(s) {
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'sentiment-badge';
+  const pct = Math.round(s.intensity * 100);
+  div.textContent = `${s.primary_emotion} (${pct}%) \u2022 ${s.themes.join(', ')}`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function appendCombinedResponse(reply, plan) {
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg assistant';
+  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  let planHtml = '';
+  if (plan && plan.actions && plan.actions.length > 0) {
+    let actionsHtml = '';
+    for (const a of plan.actions) {
+      actionsHtml += `<div class="action-item">
+        <div class="action-title">${escapeHtml(a.title)}</div>
+        <div class="action-time">${a.duration_minutes} min &middot; ${escapeHtml(a.category || 'wellness')}</div>
+        <div class="action-why">${escapeHtml(a.reasoning || a.description)}</div>
+      </div>`;
+    }
+    const overall = plan.overall_reasoning
+      ? `<div class="plan-overall">${escapeHtml(plan.overall_reasoning)}</div>` : '';
+    planHtml = `<div class="plan-inline">
+      <div class="plan-header">Your Wellness Plan</div>
+      ${actionsHtml}${overall}
+    </div>`;
+  }
+
+  div.innerHTML = `<div class="bubble">${escapeHtml(reply)}${planHtml}</div><div class="meta">${time}</div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+var typingCounter = 0;
+function showTyping() {
+  const id = 'typing-' + (++typingCounter);
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg assistant';
+  div.id = id;
+  div.innerHTML = `<div class="bubble"><div class="thinking-indicator">
+    <div class="dots"><span></span><span></span><span></span></div>
+    <span class="thinking-status"></span><span class="thinking-cursor"></span>
+  </div></div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+
+  // Typewriter: type out each message char-by-char, then move to next
+  let msgIdx = 0, charIdx = 0, erasing = false;
+  const statusEl = div.querySelector('.thinking-status');
+  const CHAR_DELAY = 35, PAUSE_AFTER = 1200, ERASE_DELAY = 18;
+
+  function tick() {
+    if (!statusEl || !document.getElementById(id)) return;
+    const msg = THINKING_MSGS[msgIdx];
+
+    if (!erasing) {
+      // Typing forward
+      charIdx++;
+      statusEl.textContent = msg.slice(0, charIdx);
+      container.scrollTop = container.scrollHeight;
+      if (charIdx >= msg.length) {
+        // Finished typing — pause, then erase
+        thinkingTimer = setTimeout(() => { erasing = true; tick(); }, PAUSE_AFTER);
+        return;
+      }
+      thinkingTimer = setTimeout(tick, CHAR_DELAY);
+    } else {
+      // Erasing
+      charIdx--;
+      statusEl.textContent = msg.slice(0, charIdx);
+      if (charIdx <= 0) {
+        erasing = false;
+        msgIdx = (msgIdx + 1) % THINKING_MSGS.length;
+        thinkingTimer = setTimeout(tick, CHAR_DELAY);
+        return;
+      }
+      thinkingTimer = setTimeout(tick, ERASE_DELAY);
+    }
+  }
+  tick();
+
+  return id;
+}
+
+function removeTyping(id) {
+  if (thinkingTimer) { clearTimeout(thinkingTimer); thinkingTimer = null; }
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+/* ================================================================
+   STATS MODE
+   ================================================================ */
+const STEP_LABELS = {
+  'analyse_sentiment': 'Sentiment Analysis',
+  'retrieve_content': 'Content Retrieval',
+  'companion_reply': 'Companion Reply',
+  'guardrails': 'Guardrails',
+};
+
+async function loadStats(sessionIdOverride) {
+  const container = document.getElementById('statsContainer');
+  container.innerHTML = '';
+
+  try {
+    // Fetch all sessions for the browser
+    const sessRes = await fetch(`${API}/sessions`);
+    var allSessions = sessRes.ok ? await sessRes.json() : [];
+    allSessions = allSessions.filter(function(s) { return s.message_count > 0; });
+
+    // Pick which session to show stats for
+    var sid = sessionIdOverride || statsSessionId || chatSessionId;
+    if (!sid && allSessions.length > 0) sid = allSessions[0].session_id;
+    if (!sid) {
+      container.innerHTML = '<div class="stats-empty"><div class="icon">&#128202;</div><h2>Session Stats</h2><p>Start a conversation to see analytics about your session here.</p></div>';
+      return;
+    }
+    statsSessionId = sid;
+
+    // Render session browser
+    if (allSessions.length > 0) {
+      container.innerHTML += renderSessionBrowser(allSessions, sid);
+    }
+
+    // Fetch stats for the selected session
+    const res = await fetch(`${API}/sessions/${sid}/stats`);
+    if (!res.ok) return;
+    const data = await res.json();
+
+    if (data.messages.total === 0) {
+      container.innerHTML += '<div class="stats-empty"><div class="icon">&#128202;</div><h2>No Messages</h2><p>This session has no messages yet.</p></div>';
+      return;
+    }
+
+    var mode = sid.indexOf('voice') !== -1 || sid === voiceSessionId ? 'voice' : 'chat';
+    container.innerHTML += renderSummaryCard(data, mode);
+    if (data.sentiments.length > 0) container.innerHTML += renderSentimentCard(data.sentiments);
+    if (data.workflow_performance.steps.length > 0) container.innerHTML += renderPerformanceCard(data.workflow_performance);
+    if (data.guardrails.total > 0) container.innerHTML += renderGuardrailsCard(data.guardrails);
+    if (data.action_plans.length > 0) container.innerHTML += renderActionPlansCard(data.action_plans);
+  } catch (err) {
+    console.error('Failed to load stats:', err);
+  }
+}
+
+function renderSessionBrowser(sessions, activeSid) {
+  var html = '<div class="session-browser"><div class="session-browser-label">Sessions</div><div class="session-browser-list">';
+  for (var i = 0; i < sessions.length; i++) {
+    var s = sessions[i];
+    var isActive = s.session_id === activeSid ? ' active' : '';
+    var isVoice = s.session_id.indexOf('voice') !== -1;
+    var icon = isVoice ? '&#127908;' : '&#128172;';
+    var label = s.session_id;
+    // Friendly label for demo sessions
+    if (label.indexOf('demo-') === 0) {
+      label = label.replace('demo-chat-', 'Chat ').replace('demo-voice-', 'Voice ');
+    } else if (label.length > 12) {
+      label = (isVoice ? 'Voice ' : 'Chat ') + label.substring(0, 8);
+    }
+    var time = new Date(s.updated_at + 'Z').toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    html += '<button class="session-card' + isActive + '" onclick="loadStats(\'' + s.session_id + '\')">'
+         + '<span class="sc-icon">' + icon + '</span>'
+         + '<span class="sc-info"><span class="sc-label">' + escapeHtml(label) + '</span>'
+         + '<span class="sc-meta">' + s.message_count + ' msgs &middot; ' + time + '</span></span>'
+         + '</button>';
+  }
+  html += '</div></div>';
+  return html;
+}
+
+function renderSummaryCard(data, mode) {
+  const created = new Date(data.session.created_at + 'Z');
+  const updated = new Date(data.session.updated_at + 'Z');
+  const durationMin = Math.max(1, Math.round((updated - created) / 60000));
+  const lastActivity = updated.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const modeLabel = mode === 'voice' ? '<span class="stats-mode-badge voice">Voice</span>' : '<span class="stats-mode-badge chat">Chat</span>';
+
+  return `<div class="stats-card">
+    <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Conversation Summary ${modeLabel}</h3>
+    <div class="stats-metrics">
+      <div class="stat-metric"><div class="value">${data.messages.total}</div><div class="label">Total Messages</div></div>
+      <div class="stat-metric"><div class="value">${data.messages.user_count}</div><div class="label">Your Messages</div></div>
+      <div class="stat-metric"><div class="value">${data.messages.assistant_count}</div><div class="label">Companion Replies</div></div>
+      <div class="stat-metric"><div class="value">${durationMin}m</div><div class="label">Session Duration</div></div>
+    </div>
+    <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:0.6rem;">Last activity: ${escapeHtml(lastActivity)}</div>
+  </div>`;
+}
+
+function renderSentimentCard(sentiments) {
+  let items = '';
+  for (let i = 0; i < sentiments.length; i++) {
+    const s = sentiments[i];
+    const pct = Math.round(s.intensity * 100);
+    const hue = Math.round(120 - (s.intensity * 120));
+    const color = `hsl(${hue}, 70%, 45%)`;
+    const time = new Date(s.created_at + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const themes = s.themes.map(t => `<span class="theme-tag">${escapeHtml(t)}</span>`).join('');
+    items += `<div class="sentiment-item">
+      <div class="emotion-row">
+        <span class="emotion-label">${escapeHtml(s.primary_emotion)}</span>
+        <div class="intensity-bar"><div class="intensity-fill" style="width:${pct}%;background:${color}"></div></div>
+        <span class="intensity-value">${pct}%</span>
+      </div>
+      <div class="themes">${themes}</div>
+      <div class="timestamp">Turn ${i + 1} &middot; ${time}</div>
+    </div>`;
+  }
+
+  let trend = '';
+  if (sentiments.length > 1) {
+    const first = sentiments[0].intensity, last = sentiments[sentiments.length - 1].intensity;
+    const diff = last - first;
+    const emotions = [...new Set(sentiments.map(s => s.primary_emotion))];
+    let text = Math.abs(diff) < 0.1
+      ? `Mood remained relatively stable across ${sentiments.length} turns.`
+      : diff > 0
+        ? `Emotional intensity increased from ${Math.round(first * 100)}% to ${Math.round(last * 100)}% across ${sentiments.length} turns.`
+        : `Emotional intensity decreased from ${Math.round(first * 100)}% to ${Math.round(last * 100)}% across ${sentiments.length} turns.`;
+    text += ` Emotions expressed: ${emotions.join(', ')}.`;
+    trend = `<div style="font-size:0.82rem;color:var(--text-secondary);margin-top:0.5rem;padding-top:0.5rem;border-top:1px solid var(--border);font-style:italic;">${escapeHtml(text)}</div>`;
+  }
+
+  return `<div class="stats-card">
+    <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>Sentiment Analysis</h3>
+    ${items}${trend}
+  </div>`;
+}
+
+function renderPerformanceCard(perf) {
+  const stepOrder = ['analyse_sentiment', 'retrieve_content', 'companion_reply', 'guardrails'];
+  const maxAvg = Math.max(...Object.values(perf.avg_durations), 1);
+  const totalAvg = Object.values(perf.avg_durations).reduce((a, b) => a + b, 0);
+
+  let turns = [], currentTurn = [];
+  for (const step of perf.steps) {
+    if (step.step_name === 'analyse_sentiment' && currentTurn.length > 0) { turns.push(currentTurn); currentTurn = []; }
+    currentTurn.push(step);
+  }
+  if (currentTurn.length > 0) turns.push(currentTurn);
+
+  let rows = '';
+  for (const step of stepOrder) {
+    const avg = perf.avg_durations[step];
+    if (avg === undefined) continue;
+    const barWidth = Math.round((avg / maxAvg) * 100);
+    rows += `<tr><td>${escapeHtml(STEP_LABELS[step] || step)}</td><td>${avg.toFixed(0)} ms</td><td style="width:40%"><span class="duration-bar" style="width:${barWidth}%"></span></td></tr>`;
+  }
+
+  return `<div class="stats-card">
+    <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Workflow Performance</h3>
+    <div style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:0.75rem;">${turns.length} workflow run${turns.length !== 1 ? 's' : ''} &middot; ~${totalAvg.toFixed(0)} ms average total</div>
+    <table class="perf-table"><tr><th>Step</th><th>Avg Duration</th><th></th></tr>${rows}</table>
+  </div>`;
+}
+
+function renderGuardrailsCard(guardrails) {
+  const rateClass = guardrails.pass_rate >= 80 ? 'high' : 'low';
+  let checks = '';
+  for (let i = 0; i < guardrails.checks.length; i++) {
+    const g = guardrails.checks[i];
+    const cls = g.approved ? 'passed' : 'flagged';
+    const icon = g.approved ? '&#10003;' : '&#33;';
+    const time = new Date(g.created_at + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const issues = g.issues.length > 0 ? `<div style="font-size:0.82rem;color:var(--danger);margin-top:0.2rem;">Issues: ${g.issues.map(x => escapeHtml(x)).join(', ')}</div>` : '';
+    checks += `<div class="guardrail-item">
+      <div class="guardrail-status ${cls}">${icon}</div>
+      <div>
+        <div style="font-size:0.88rem;font-weight:500;">Turn ${i + 1} &middot; ${g.approved ? 'Approved' : 'Flagged'}</div>
+        <div style="font-size:0.72rem;color:var(--text-secondary);">${time}</div>
+        ${issues}
+      </div>
+    </div>`;
+  }
+
+  return `<div class="stats-card">
+    <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Guardrails</h3>
+    <div class="stats-metrics" style="margin-bottom:0.75rem;">
+      <div class="stat-metric"><div class="guardrail-pass-rate ${rateClass}">${guardrails.pass_rate}%</div><div class="label">Pass Rate</div></div>
+      <div class="stat-metric"><div class="value">${guardrails.passed}</div><div class="label">Passed</div></div>
+      <div class="stat-metric"><div class="value">${guardrails.total - guardrails.passed}</div><div class="label">Flagged</div></div>
+    </div>
+    ${checks}
+  </div>`;
+}
+
+function renderActionPlansCard(plans) {
+  let items = '';
+  for (let i = 0; i < plans.length; i++) {
+    const p = plans[i];
+    const time = new Date(p.created_at + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    let actions = '';
+    for (const a of p.actions) {
+      actions += `<div class="stats-action">
+        <div class="action-title">${escapeHtml(a.title)}</div>
+        <div class="action-meta"><span>${escapeHtml(a.category || 'general')}</span><span>${a.duration_minutes} min</span></div>
+        <div class="action-reasoning">${escapeHtml(a.reasoning)}</div>
+      </div>`;
+    }
+    const reasoning = p.overall_reasoning ? `<div style="font-size:0.82rem;color:var(--text-secondary);margin-top:0.4rem;font-style:italic;">${escapeHtml(p.overall_reasoning)}</div>` : '';
+    items += `<div class="stats-plan-item"><div class="plan-turn-label">Turn ${i + 1} &middot; ${time}</div>${actions}${reasoning}</div>`;
+  }
+
+  return `<div class="stats-card">
+    <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Action Plans</h3>
+    ${items}
+  </div>`;
+}
+
+/* ================================================================
+   VOICE MODE
+   ================================================================ */
+const WS_URL = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/voice`;
+const TARGET_SAMPLE_RATE = 16000;
+const PLAYBACK_SAMPLE_RATE = 24000;
+const CHUNK_MS = 100;
+
+var ws = null, audioCtx = null, mediaStream = null, processor = null;
+var isRecording = false, voiceSessionActive = false, micOpen = false;
+var playbackQueue = [], isPlaying = false, currentSource = null;
+var playbackCtx = null, nextPlayTime = 0, scheduledSources = [];
+
+// Build visualiser bars
+const visBars = document.getElementById('visBars');
+for (let i = 0; i < 28; i++) {
+  const b = document.createElement('div');
+  b.className = 'bar';
+  visBars.appendChild(b);
+}
+const bars = visBars.querySelectorAll('.bar');
+
+async function toggleVoice() {
+  if (!voiceSessionActive) {
+    startVoiceSession();
+  } else if (!isRecording) {
+    startRecording();
+  } else {
+    stopRecording();
+  }
+}
+
+function startVoiceSession() {
+  const st = document.getElementById('voiceStatus');
+  st.textContent = 'Connecting...';
+  ws = new WebSocket(WS_URL);
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'session_start' }));
+  ws.onmessage = (e) => handleVoiceMsg(JSON.parse(e.data));
+  ws.onerror = () => { st.textContent = 'Connection failed \u2014 is the server running?'; };
+  ws.onclose = () => { if (voiceSessionActive) endVoiceSession(); };
+}
+
+function endVoiceSession() {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    if (isRecording) stopRecording();
+    ws.send(JSON.stringify({ type: 'session_end' }));
+    ws.close();
+  }
+  // Close mic when session ends
+  if (processor) { processor.disconnect(); processor = null; }
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  micOpen = false;
+  voiceSessionActive = false; isRecording = false;
+  document.getElementById('voiceBtn').className = 'voice-btn idle';
+  document.getElementById('voiceRing').className = 'voice-ring';
+  document.getElementById('voiceEndBtn').disabled = true;
+  document.getElementById('voiceStatus').textContent = 'Session ended. Switching to stats...';
+  resetBars();
+  // Auto-switch to Stats tab showing voice session analytics
+  if (voiceSessionId) {
+    setTimeout(function() {
+      statsSessionId = voiceSessionId;
+      switchTab('stats');
+    }, 2500);
+  }
+}
+
+async function startRecording() {
+  // Open mic hardware once; keep it alive for the entire session so
+  // audio keeps flowing to Nova Sonic and barge-in detection works.
+  if (!micOpen) {
+    // getUserMedia requires a secure context (HTTPS or localhost)
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      document.getElementById('voiceStatus').textContent =
+        'Microphone unavailable — voice requires HTTPS. Use localhost or enable HTTPS.';
+      endVoiceSession();
+      return;
+    }
+    if (!audioCtx) audioCtx = new AudioContext({ sampleRate: 48000 });
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, sampleRate: { ideal: 48000 }, echoCancellation: true, noiseSuppression: true }
+    });
+    const source = audioCtx.createMediaStreamSource(mediaStream);
+    processor = audioCtx.createScriptProcessor(4096, 1, 1);
+    let buf = [];
+
+    processor.onaudioprocess = (e) => {
+      if (!voiceSessionActive) return;
+      const inp = e.inputBuffer.getChannelData(0);
+      const ds = downsample(inp, audioCtx.sampleRate, TARGET_SAMPLE_RATE);
+      buf.push(...f32ToPcm16(ds));
+      if (isRecording) updateBars(inp);
+      const chunkSize = TARGET_SAMPLE_RATE * (CHUNK_MS / 1000) * 2;
+      while (buf.length >= chunkSize) {
+        const chunk = buf.splice(0, chunkSize);
+        if (ws && ws.readyState === WebSocket.OPEN)
+          ws.send(JSON.stringify({ type: 'audio', data: u8ToB64(new Uint8Array(chunk)) }));
+      }
+    };
+
+    source.connect(processor);
+    processor.connect(audioCtx.destination);
+    micOpen = true;
+    // Audio content block is already open on server (interactive mode)
+  }
+  isRecording = true;
+  document.getElementById('voiceBtn').className = 'voice-btn recording';
+  document.getElementById('voiceRing').className = 'voice-ring listening';
+  document.getElementById('voiceStatus').textContent = 'Listening... tap to stop';
+}
+
+function stopRecording() {
+  isRecording = false;
+  // Keep mic open — audio continues flowing; Nova Sonic uses VAD
+  // to detect speech end and barge-in natively (interactive mode).
+  document.getElementById('voiceBtn').className = 'voice-btn idle';
+  document.getElementById('voiceRing').className = 'voice-ring';
+  document.getElementById('voiceStatus').textContent = 'Processing...';
+  resetBars();
+}
+
+function handleVoiceMsg(msg) {
+  switch (msg.type) {
+    case 'session_started':
+      voiceSessionActive = true;
+      voiceSessionId = msg.session_id;
+      document.getElementById('voiceEndBtn').disabled = false;
+      document.getElementById('voiceTranscript').innerHTML = '';
+      document.getElementById('voiceStatus').textContent = 'Connected \u2014 tap the mic to speak';
+      startRecording();
+      break;
+    case 'audio':
+      document.getElementById('voiceRing').className = 'voice-ring speaking';
+      queuePlay(msg.data);
+      break;
+    case 'transcript':
+      appendVoiceTranscript(msg.role, msg.text);
+      break;
+    case 'barge_in':
+      stopPlayback();
+      // Mic already open & audio flowing — just update UI state
+      isRecording = true;
+      document.getElementById('voiceBtn').className = 'voice-btn recording';
+      document.getElementById('voiceRing').className = 'voice-ring listening';
+      document.getElementById('voiceStatus').textContent = 'Listening...';
+      break;
+    case 'turn_end':
+      // Don't override UI if user is already speaking (e.g. after barge-in)
+      if (!isRecording) {
+        document.getElementById('voiceRing').className = 'voice-ring';
+        document.getElementById('voiceStatus').textContent = 'Your turn \u2014 tap the mic';
+      }
+      break;
+    case 'sentiment':
+      appendVoiceSentiment(msg.data);
+      break;
+    case 'plan':
+      appendVoicePlan(msg.data);
+      break;
+    case 'error':
+      document.getElementById('voiceStatus').textContent = 'Error: ' + msg.message;
+      break;
+    case 'session_ended':
+      endVoiceSession();
+      break;
+  }
+}
+
+function appendVoiceTranscript(role, text) {
+  const vt = document.getElementById('voiceTranscript');
+  const last = vt.querySelector('.vt-msg:last-child');
+  if (last && last.dataset.role === role) {
+    last.querySelector('.vt-text').textContent += text;
+    vt.scrollTop = vt.scrollHeight;
+    return;
+  }
+  const div = document.createElement('div');
+  div.className = 'vt-msg'; div.dataset.role = role;
+  div.innerHTML = `<div class="vt-role ${role}">${role}</div><div class="vt-text">${escapeHtml(text)}</div>`;
+  vt.appendChild(div);
+  vt.scrollTop = vt.scrollHeight;
+}
+
+function appendVoiceSentiment(s) {
+  const vt = document.getElementById('voiceTranscript');
+  const pct = Math.round(s.intensity * 100);
+  const badge = document.createElement('div');
+  badge.className = 'sentiment-badge';
+  badge.textContent = `${s.primary_emotion} (${pct}%) \u2022 ${(s.themes || []).join(', ')}`;
+  const lastAssistant = vt.querySelector('.vt-msg[data-role="assistant"]:last-child');
+  if (lastAssistant) {
+    lastAssistant.insertAdjacentElement('afterend', badge);
+  } else {
+    vt.appendChild(badge);
+  }
+  vt.scrollTop = vt.scrollHeight;
+}
+
+function appendVoicePlan(plan) {
+  if (!plan || !plan.actions || plan.actions.length === 0) return;
+  const vt = document.getElementById('voiceTranscript');
+  let actionsHtml = '';
+  for (const a of plan.actions) {
+    actionsHtml += `<div class="action-item">
+      <div class="action-title">${escapeHtml(a.title)}</div>
+      <div class="action-time">${a.duration_minutes} min &middot; ${escapeHtml(a.category || 'wellness')}</div>
+      <div class="action-why">${escapeHtml(a.reasoning || a.description)}</div>
+    </div>`;
+  }
+  const overall = plan.overall_reasoning
+    ? `<div class="plan-overall">${escapeHtml(plan.overall_reasoning)}</div>` : '';
+  const card = document.createElement('div');
+  card.className = 'plan-inline';
+  card.style.maxWidth = '100%';
+  card.style.marginTop = '0.5rem';
+  card.innerHTML = `<div class="plan-header">Your Wellness Plan</div>${actionsHtml}${overall}`;
+  vt.appendChild(card);
+  vt.scrollTop = vt.scrollHeight;
+}
+
+/* Audio helpers — gapless scheduled playback */
+function queuePlay(b64) {
+  playbackQueue.push(b64);
+  schedulePlayback();
+}
+
+function schedulePlayback() {
+  if (!playbackCtx) playbackCtx = new AudioContext({ sampleRate: PLAYBACK_SAMPLE_RATE });
+  if (playbackCtx.state === 'suspended') playbackCtx.resume();
+
+  while (playbackQueue.length > 0) {
+    isPlaying = true;
+    const bytes = b64ToU8(playbackQueue.shift());
+    const pcm = new Int16Array(bytes.buffer);
+    const f32 = new Float32Array(pcm.length);
+    for (let i = 0; i < pcm.length; i++) f32[i] = pcm[i] / 32768;
+
+    const buf = playbackCtx.createBuffer(1, f32.length, PLAYBACK_SAMPLE_RATE);
+    buf.copyToChannel(f32, 0);
+
+    const src = playbackCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(playbackCtx.destination);
+
+    // Schedule precisely so chunks tile with zero gap
+    const now = playbackCtx.currentTime;
+    const startAt = nextPlayTime > now ? nextPlayTime : now;
+    nextPlayTime = startAt + buf.duration;
+
+    currentSource = src;
+    scheduledSources.push(src);
+    src.onended = () => {
+      scheduledSources = scheduledSources.filter(s => s !== src);
+      if (scheduledSources.length === 0 && playbackQueue.length === 0) {
+        isPlaying = false;
+        currentSource = null;
+      }
+    };
+    src.start(startAt);
+  }
+}
+
+function stopPlayback() {
+  playbackQueue = [];
+  nextPlayTime = 0;
+  for (const src of scheduledSources) {
+    try { src.onended = null; src.stop(); } catch(e) {}
+  }
+  scheduledSources = [];
+  currentSource = null;
+  isPlaying = false;
+}
+
+function downsample(buf, from, to) {
+  if (from === to) return buf;
+  const r = from / to, len = Math.round(buf.length / r), out = new Float32Array(len);
+  for (let i = 0; i < len; i++) out[i] = buf[Math.min(Math.round(i * r), buf.length - 1)];
+  return out;
+}
+function f32ToPcm16(f) {
+  const b = [];
+  for (let i = 0; i < f.length; i++) { const s = Math.max(-1, Math.min(1, f[i])); const v = s < 0 ? s * 0x8000 : s * 0x7FFF; b.push(v & 0xFF, (v >> 8) & 0xFF); }
+  return b;
+}
+function u8ToB64(u) { let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+function b64ToU8(b) { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+function updateBars(samples) {
+  const step = Math.floor(samples.length / bars.length);
+  for (let i = 0; i < bars.length; i++) bars[i].style.height = Math.max(4, Math.abs(samples[i * step] || 0) * 140) + 'px';
+}
+function resetBars() { bars.forEach(b => b.style.height = '4px'); }
+
+/* Auto-resize textarea */
+document.getElementById('chatInput').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+</script>
+</body>
+</html>

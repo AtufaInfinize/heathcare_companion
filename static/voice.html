@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wellbeing Companion — Voice</title>
+<style>
+  :root { --bg: #f8faf9; --card: #fff; --accent: #2d8a6e; --accent-light: #e0f2ec; --text: #1a1a2e; --muted: #6b7280; --danger: #e74c3c; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 2rem 1rem; }
+  h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+  .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 2rem; }
+  .card { background: var(--card); border-radius: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); padding: 2rem; width: 100%; max-width: 600px; margin-bottom: 1.5rem; }
+  .controls { display: flex; gap: 1rem; justify-content: center; margin-bottom: 1.5rem; }
+  button { border: none; border-radius: 12px; padding: 0.75rem 1.5rem; font-size: 1rem; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  #btnTalk { background: var(--accent); color: #fff; font-size: 1.1rem; padding: 1rem 2rem; }
+  #btnTalk:hover:not(:disabled) { background: #24705a; }
+  #btnTalk.active { background: var(--danger); animation: pulse 1.5s infinite; }
+  #btnEnd { background: #eee; color: var(--text); }
+  #btnEnd:hover:not(:disabled) { background: #ddd; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(231,76,60,0.4); } 50% { box-shadow: 0 0 0 12px rgba(231,76,60,0); } }
+  .status { text-align: center; color: var(--muted); font-size: 0.85rem; margin-bottom: 1rem; min-height: 1.2em; }
+  .transcript { max-height: 300px; overflow-y: auto; }
+  .transcript .msg { padding: 0.6rem 0; border-bottom: 1px solid #f0f0f0; }
+  .transcript .msg:last-child { border-bottom: none; }
+  .transcript .role { font-weight: 600; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 0.2rem; }
+  .transcript .role.user { color: var(--accent); }
+  .transcript .role.assistant { color: #7c3aed; }
+  .transcript .text { font-size: 0.95rem; line-height: 1.5; }
+  .plan-card { background: var(--accent-light); border-radius: 12px; padding: 1rem 1.25rem; margin-top: 0.75rem; }
+  .plan-card h3 { font-size: 0.9rem; color: var(--accent); margin-bottom: 0.5rem; }
+  .plan-card .action { margin-bottom: 0.5rem; }
+  .plan-card .action-title { font-weight: 600; font-size: 0.9rem; }
+  .plan-card .action-detail { font-size: 0.85rem; color: var(--muted); }
+  .visualiser { display: flex; justify-content: center; align-items: center; height: 60px; gap: 3px; margin: 1rem 0; }
+  .visualiser .bar { width: 4px; background: var(--accent); border-radius: 2px; transition: height 0.05s; }
+</style>
+</head>
+<body>
+
+<h1>Wellbeing Companion</h1>
+<p class="subtitle">Speak naturally — I'm here to listen</p>
+
+<div class="card">
+  <div class="visualiser" id="visualiser"></div>
+  <div class="status" id="status">Press "Start Talking" to begin</div>
+  <div class="controls">
+    <button id="btnTalk">Start Talking</button>
+    <button id="btnEnd" disabled>End Session</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="font-size:1rem; margin-bottom:0.75rem;">Conversation</h2>
+  <div class="transcript" id="transcript">
+    <p style="color:var(--muted); font-size:0.9rem;">Your conversation will appear here...</p>
+  </div>
+</div>
+
+<script>
+const WS_URL = `ws://${location.host}/voice`;
+const TARGET_SAMPLE_RATE = 16000;
+const PLAYBACK_SAMPLE_RATE = 24000;
+const CHUNK_INTERVAL_MS = 100;  // send audio every 100ms
+
+let ws = null;
+let audioCtx = null;
+let mediaStream = null;
+let processor = null;
+let isRecording = false;
+let isSessionActive = false;
+let playbackQueue = [];
+let isPlaying = false;
+
+const btnTalk = document.getElementById('btnTalk');
+const btnEnd = document.getElementById('btnEnd');
+const status = document.getElementById('status');
+const transcript = document.getElementById('transcript');
+const visualiser = document.getElementById('visualiser');
+
+// Create visualiser bars
+for (let i = 0; i < 24; i++) {
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  bar.style.height = '4px';
+  visualiser.appendChild(bar);
+}
+const bars = visualiser.querySelectorAll('.bar');
+
+// ── Button handlers ─────────────────────────────────────────────
+
+btnTalk.addEventListener('click', async () => {
+  if (!isSessionActive) {
+    await startSession();
+  } else if (!isRecording) {
+    startRecording();
+  } else {
+    stopRecording();
+  }
+});
+
+btnEnd.addEventListener('click', () => endSession());
+
+// ── Session lifecycle ───────────────────────────────────────────
+
+async function startSession() {
+  status.textContent = 'Connecting...';
+
+  ws = new WebSocket(WS_URL);
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'session_start' }));
+  };
+  ws.onmessage = (e) => handleServerMessage(JSON.parse(e.data));
+  ws.onerror = () => { status.textContent = 'Connection error'; };
+  ws.onclose = () => {
+    if (isSessionActive) endSession();
+  };
+}
+
+function endSession() {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    if (isRecording) stopRecording();
+    ws.send(JSON.stringify({ type: 'session_end' }));
+    ws.close();
+  }
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => t.stop());
+    mediaStream = null;
+  }
+  if (processor) { processor.disconnect(); processor = null; }
+
+  isSessionActive = false;
+  isRecording = false;
+  btnTalk.textContent = 'Start Talking';
+  btnTalk.classList.remove('active');
+  btnEnd.disabled = true;
+  status.textContent = 'Session ended';
+  resetBars();
+}
+
+// ── Recording ───────────────────────────────────────────────────
+
+async function startRecording() {
+  if (!audioCtx) audioCtx = new AudioContext({ sampleRate: 48000 });
+
+  mediaStream = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, sampleRate: { ideal: 48000 }, echoCancellation: true, noiseSuppression: true }
+  });
+
+  const source = audioCtx.createMediaStreamSource(mediaStream);
+
+  // Use ScriptProcessor for broad compatibility (AudioWorklet preferred in production)
+  processor = audioCtx.createScriptProcessor(4096, 1, 1);
+  let audioBuffer = [];
+
+  processor.onaudioprocess = (e) => {
+    if (!isRecording) return;
+    const input = e.inputBuffer.getChannelData(0);
+    // Downsample from 48kHz to 16kHz
+    const downsampled = downsample(input, audioCtx.sampleRate, TARGET_SAMPLE_RATE);
+    audioBuffer.push(...float32ToPcm16(downsampled));
+
+    // Update visualiser
+    updateBars(input);
+
+    // Send chunks periodically
+    const samplesPerChunk = TARGET_SAMPLE_RATE * (CHUNK_INTERVAL_MS / 1000) * 2; // 2 bytes per sample
+    while (audioBuffer.length >= samplesPerChunk) {
+      const chunk = audioBuffer.splice(0, samplesPerChunk);
+      const b64 = uint8ArrayToBase64(new Uint8Array(chunk));
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'audio', data: b64 }));
+      }
+    }
+  };
+
+  source.connect(processor);
+  processor.connect(audioCtx.destination);  // Required for ScriptProcessor to fire
+
+  isRecording = true;
+  ws.send(JSON.stringify({ type: 'start_turn' }));
+  btnTalk.textContent = 'Stop Talking';
+  btnTalk.classList.add('active');
+  status.textContent = 'Listening...';
+}
+
+function stopRecording() {
+  isRecording = false;
+  if (processor) { processor.disconnect(); processor = null; }
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'end_turn' }));
+  }
+
+  btnTalk.textContent = 'Start Talking';
+  btnTalk.classList.remove('active');
+  status.textContent = 'Processing...';
+  resetBars();
+}
+
+// ── Server messages ─────────────────────────────────────────────
+
+function handleServerMessage(msg) {
+  switch (msg.type) {
+    case 'session_started':
+      isSessionActive = true;
+      btnEnd.disabled = false;
+      status.textContent = 'Session active — press "Start Talking"';
+      transcript.innerHTML = '';
+      startRecording();  // Auto-start recording
+      break;
+
+    case 'audio':
+      queueAudioPlayback(msg.data);
+      break;
+
+    case 'transcript':
+      appendTranscript(msg.role, msg.text);
+      break;
+
+    case 'turn_end':
+      status.textContent = 'Your turn — press "Start Talking"';
+      break;
+
+    case 'plan':
+      appendPlan(msg.data);
+      break;
+
+    case 'error':
+      status.textContent = `Error: ${msg.message}`;
+      console.error('Server error:', msg.message);
+      break;
+
+    case 'session_ended':
+      endSession();
+      break;
+  }
+}
+
+// ── Transcript rendering ────────────────────────────────────────
+
+function appendTranscript(role, text) {
+  // Check if last message is same role — append to it
+  const lastMsg = transcript.querySelector('.msg:last-child');
+  if (lastMsg && lastMsg.dataset.role === role) {
+    lastMsg.querySelector('.text').textContent += text;
+    transcript.scrollTop = transcript.scrollHeight;
+    return;
+  }
+
+  const div = document.createElement('div');
+  div.className = 'msg';
+  div.dataset.role = role;
+  div.innerHTML = `<div class="role ${role}">${role}</div><div class="text">${escapeHtml(text)}</div>`;
+  transcript.appendChild(div);
+  transcript.scrollTop = transcript.scrollHeight;
+}
+
+function appendPlan(plan) {
+  const div = document.createElement('div');
+  div.className = 'plan-card';
+  let html = '<h3>Your Wellbeing Plan</h3>';
+  for (const action of plan.actions || []) {
+    html += `<div class="action">
+      <div class="action-title">${escapeHtml(action.title)} (${action.duration_minutes} min)</div>
+      <div class="action-detail">${escapeHtml(action.reasoning)}</div>
+    </div>`;
+  }
+  div.innerHTML = html;
+  transcript.appendChild(div);
+  transcript.scrollTop = transcript.scrollHeight;
+}
+
+// ── Audio playback ──────────────────────────────────────────────
+
+function queueAudioPlayback(b64Data) {
+  playbackQueue.push(b64Data);
+  if (!isPlaying) playNextChunk();
+}
+
+async function playNextChunk() {
+  if (playbackQueue.length === 0) { isPlaying = false; return; }
+  isPlaying = true;
+
+  if (!audioCtx) audioCtx = new AudioContext();
+
+  const b64 = playbackQueue.shift();
+  const bytes = base64ToUint8Array(b64);
+  const pcm16 = new Int16Array(bytes.buffer);
+  const float32 = new Float32Array(pcm16.length);
+  for (let i = 0; i < pcm16.length; i++) float32[i] = pcm16[i] / 32768;
+
+  const buffer = audioCtx.createBuffer(1, float32.length, PLAYBACK_SAMPLE_RATE);
+  buffer.copyToChannel(float32, 0);
+
+  const source = audioCtx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(audioCtx.destination);
+  source.onended = () => playNextChunk();
+  source.start();
+}
+
+// ── Audio utilities ─────────────────────────────────────────────
+
+function downsample(buffer, fromRate, toRate) {
+  if (fromRate === toRate) return buffer;
+  const ratio = fromRate / toRate;
+  const newLength = Math.round(buffer.length / ratio);
+  const result = new Float32Array(newLength);
+  for (let i = 0; i < newLength; i++) {
+    const idx = Math.round(i * ratio);
+    result[i] = buffer[Math.min(idx, buffer.length - 1)];
+  }
+  return result;
+}
+
+function float32ToPcm16(float32) {
+  const bytes = [];
+  for (let i = 0; i < float32.length; i++) {
+    const s = Math.max(-1, Math.min(1, float32[i]));
+    const val = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    bytes.push(val & 0xFF, (val >> 8) & 0xFF);  // little-endian
+  }
+  return bytes;
+}
+
+function uint8ArrayToBase64(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function base64ToUint8Array(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+// ── Visualiser ──────────────────────────────────────────────────
+
+function updateBars(samples) {
+  const step = Math.floor(samples.length / bars.length);
+  for (let i = 0; i < bars.length; i++) {
+    const val = Math.abs(samples[i * step] || 0);
+    bars[i].style.height = Math.max(4, val * 120) + 'px';
+  }
+}
+
+function resetBars() {
+  bars.forEach(b => b.style.height = '4px');
+}
+</script>
+</body>
+</html>

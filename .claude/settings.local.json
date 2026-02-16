@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(chmod:*)",
+      "Bash(python -m venv:*)",
+      "Bash(source:*)",
+      "Bash(pip install:*)",
+      "Bash(python3 -m venv:*)",
+      "Bash(python3 -m pytest:*)",
+      "Bash(python3:*)",
+      "Bash(python -m pytest:*)",
+      "Bash(python -c:*)",
+      "Bash(sqlite3:*)",
+      "Bash(aws ecs list-clusters:*)",
+      "Bash(aws ecr describe-repositories:*)",
+      "Bash(brew install:*)",
+      "Bash(docker buildx:*)",
+      "Bash(AWS_ACCOUNT_ID=\"251221984842\":*)",
+      "Bash(AWS_REGION=\"us-east-1\":*)",
+      "Bash(ECR_URI=\"$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/wellbeing-companion\")",
+      "Bash(__NEW_LINE_61fa0424ce71b3c1__ aws ecr get-login-password --region \"$AWS_REGION\")",
+      "Bash(aws ecr get-login-password:*)",
+      "Bash(docker login:*)",
+      "Bash(aws ecs update-service:*)",
+      "Bash(aws ecs describe-services:*)",
+      "Bash(aws ecs list-tasks:*)",
+      "Bash(docker tag:*)",
+      "Bash(docker push:*)",
+      "Bash(python seed_demo.py:*)",
+      "Bash(curl:*)"
+    ]
+  }
+}
