@@ -6,6 +6,7 @@ import json
 from unittest.mock import MagicMock
 
 import pytest
+from langchain_core.messages import AIMessage
 
 from src.models import (
     ConversationRequest,
@@ -18,13 +19,6 @@ from src.workflow.graph import run_workflow
 from src.workflow.retriever import WellbeingRetriever
 
 
-class FakeLLMResponse:
-    """Simulates a LangChain message response."""
-
-    def __init__(self, content: str):
-        self.content = content
-
-
 _SENTIMENT_RESPONSE = json.dumps(
     {
         "primary_emotion": "anxious",
@@ -34,30 +28,31 @@ _SENTIMENT_RESPONSE = json.dumps(
     }
 )
 
-_EMPATHY_RESPONSE = (
-    "I hear you — juggling work pressure while not sleeping well sounds really draining. "
-    "It makes sense that you're feeling anxious right now. You're not alone in this."
-)
-
-_PLAN_RESPONSE = json.dumps(
+_COMPANION_RESPONSE = json.dumps(
     {
-        "actions": [
-            {
-                "title": "5-Minute Box Breathing",
-                "description": "Inhale 4 counts, hold 4, exhale 4, hold 4. Repeat.",
-                "duration_minutes": 5,
-                "reasoning": "Directly targets the anxiety you're feeling by activating the parasympathetic nervous system.",
-                "category": "mindfulness",
-            },
-            {
-                "title": "Worry Dump Notepad",
-                "description": "Write down your worries before bed to reduce rumination.",
-                "duration_minutes": 5,
-                "reasoning": "Addresses the sleep difficulty theme by externalising racing thoughts.",
-                "category": "sleep",
-            },
-        ],
-        "overall_reasoning": "This plan pairs an immediate calming technique with an evening ritual to tackle both your daytime anxiety and nighttime sleep struggles.",
+        "reply": (
+            "I hear you — juggling work pressure while not sleeping well sounds really draining. "
+            "It makes sense that you're feeling anxious right now. You're not alone in this."
+        ),
+        "plan": {
+            "actions": [
+                {
+                    "title": "5-Minute Box Breathing",
+                    "description": "Inhale 4 counts, hold 4, exhale 4, hold 4. Repeat.",
+                    "duration_minutes": 5,
+                    "reasoning": "Directly targets the anxiety you're feeling by activating the parasympathetic nervous system.",
+                    "category": "mindfulness",
+                },
+                {
+                    "title": "Worry Dump Notepad",
+                    "description": "Write down your worries before bed to reduce rumination.",
+                    "duration_minutes": 5,
+                    "reasoning": "Addresses the sleep difficulty theme by externalising racing thoughts.",
+                    "category": "sleep",
+                },
+            ],
+            "overall_reasoning": "This plan pairs an immediate calming technique with an evening ritual to tackle both your daytime anxiety and nighttime sleep struggles.",
+        },
     }
 )
 
@@ -65,10 +60,10 @@ _GUARDRAIL_RESPONSE = json.dumps({"approved": True, "issues": [], "suggested_fix
 
 
 def _make_mock_llm():
-    """Create a mock LLM that detects which node is calling based on prompt content.
+    """Create a mock LLM that routes responses based on system prompt content.
 
-    Since empathy and planner fan-out in parallel, we can't rely on call order.
-    Instead, we inspect the system message to route to the right response.
+    The mock also supports ``bind_tools()`` — it returns itself so that
+    ``llm_with_tools.invoke(...)`` still calls the same ``fake_invoke``.
     """
 
     def fake_invoke(messages):
@@ -76,17 +71,17 @@ def _make_mock_llm():
         system_text = messages[0].content if messages else ""
 
         if "sentiment analysis module" in system_text.lower():
-            return FakeLLMResponse(_SENTIMENT_RESPONSE)
-        elif "action-planning module" in system_text.lower():
-            return FakeLLMResponse(_PLAN_RESPONSE)
+            return AIMessage(content=_SENTIMENT_RESPONSE)
         elif "safety reviewer" in system_text.lower():
-            return FakeLLMResponse(_GUARDRAIL_RESPONSE)
+            return AIMessage(content=_GUARDRAIL_RESPONSE)
         else:
-            # Default: empathetic companion
-            return FakeLLMResponse(_EMPATHY_RESPONSE)
+            # Companion reply — JSON with reply + plan
+            return AIMessage(content=_COMPANION_RESPONSE)
 
     mock = MagicMock()
     mock.invoke = fake_invoke
+    # bind_tools returns self so llm_with_tools.invoke still works
+    mock.bind_tools = MagicMock(return_value=mock)
     return mock
 
 

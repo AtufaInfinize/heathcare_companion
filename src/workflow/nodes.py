@@ -143,7 +143,7 @@ def _make_retrieval_tool(retriever: WellbeingRetriever, session_id: str):
     return retrieve_wellbeing_content
 
 
-# ── Node: Companion Reply (unified empathy + plan, with tool calling) ───
+# ── Helper: extract last plan from conversation history ───────────────
 
 
 def _get_last_plan(history: list[dict]) -> str:
@@ -167,81 +167,118 @@ def _get_last_plan(history: list[dict]) -> str:
     return ""
 
 
-def companion_reply(state: dict) -> dict:
-    """Produce a reply; the LLM decides whether to call the retrieval tool."""
+# ── Node: Call LLM (with tools bound) ────────────────────────────────
+
+
+def call_llm(state: dict) -> dict:
+    """Invoke the LLM with the retrieval tool bound.
+
+    On the first call (messages list is empty), builds the system/user
+    prompts and seeds the conversation.  On subsequent calls (after tool
+    execution), re-invokes the LLM with the accumulated message history.
+    """
     t0 = time.perf_counter()
     session_id = state["session_id"]
     llm = state["llm"]
     retriever: WellbeingRetriever = state["retriever"]
     sentiment: SentimentSignal = state["sentiment"]
     user_msg = state["user_message"]
+    messages = list(state.get("messages", []))
 
-    history = db.get_conversation_history(session_id)
-    history_text = _format_history(history)
+    # First call — build system/user prompts and seed messages
+    if not messages:
+        history = db.get_conversation_history(session_id)
+        history_text = _format_history(history)
 
-    crisis = retriever.safety_guidelines.get("crisis_resources", [])
-    crisis_text = "\n".join(f"- {r['name']}: {r['contact']}" for r in crisis)
+        crisis = retriever.safety_guidelines.get("crisis_resources", [])
+        crisis_text = "\n".join(f"- {r['name']}: {r['contact']}" for r in crisis)
 
-    available = user_msg.available_minutes or 60
-    focus = ", ".join(a.value for a in user_msg.focus_areas) if user_msg.focus_areas else "any"
+        available = user_msg.available_minutes or 60
+        focus = ", ".join(a.value for a in user_msg.focus_areas) if user_msg.focus_areas else "any"
 
-    current_plan = _get_last_plan(history)
-    if current_plan:
-        current_plan = f"\n{current_plan}\n"
+        current_plan = _get_last_plan(history)
+        if current_plan:
+            current_plan = f"\n{current_plan}\n"
 
-    system = prompts.COMPANION_SYSTEM.format(
-        crisis_resources=crisis_text,
-        max_minutes=available,
-    )
-    user_prompt = prompts.COMPANION_USER.format(
-        history=history_text,
-        user_text=user_msg.text,
-        sentiment_json=sentiment.model_dump_json(),
-        available_minutes=available,
-        focus_areas=focus,
-        current_plan=current_plan,
-    )
+        system = prompts.COMPANION_SYSTEM.format(
+            crisis_resources=crisis_text,
+            max_minutes=available,
+        )
+        user_prompt = prompts.COMPANION_USER.format(
+            history=history_text,
+            user_text=user_msg.text,
+            sentiment_json=sentiment.model_dump_json(),
+            available_minutes=available,
+            focus_areas=focus,
+            current_plan=current_plan,
+        )
+        seed = [SystemMessage(content=system), HumanMessage(content=user_prompt)]
+        messages = seed
+    else:
+        seed = []
 
-    # Build the retrieval tool and bind it to the LLM
+    # Bind the retrieval tool and invoke the LLM
     retrieval_tool = _make_retrieval_tool(retriever, session_id)
-    tools = [retrieval_tool]
-    llm_with_tools = llm.bind_tools(tools)
+    llm_with_tools = llm.bind_tools([retrieval_tool])
 
-    messages = [SystemMessage(content=system), HumanMessage(content=user_prompt)]
-
-    # First LLM call — may produce tool calls
     response = llm_with_tools.invoke(messages)
-    tool_called = False
 
-    # Handle tool calls (the LLM decided to retrieve content)
-    if hasattr(response, "tool_calls") and response.tool_calls:
-        tool_called = True
-        messages.append(response)
-        for tc in response.tool_calls:
-            logger.info(
-                "LLM invoked tool %s with args: %s", tc["name"], tc["args"],
-            )
-            tool_result = retrieval_tool.invoke(tc["args"])
-            messages.append(
-                ToolMessage(content=tool_result, tool_call_id=tc["id"])
-            )
-        # Second LLM call — now has retrieved content, generates final JSON
-        response = llm.invoke(messages)
+    has_tool_calls = bool(getattr(response, "tool_calls", None))
+    elapsed = (time.perf_counter() - t0) * 1000
+    db.log_step(session_id, "call_llm", elapsed, None, {"has_tool_calls": has_tool_calls})
+    logger.info("call_llm completed (%.0fms, tool_calls=%s)", elapsed, has_tool_calls)
 
-    raw = response.content.strip()
+    # Return only NEW messages for the add_messages reducer
+    return {"messages": seed + [response]}
+
+
+# ── Node: Execute Tools ───────────────────────────────────────────────
+
+
+def execute_tools(state: dict) -> dict:
+    """Execute tool calls from the last LLM message and return ToolMessages."""
+    session_id = state["session_id"]
+    retriever: WellbeingRetriever = state["retriever"]
+    messages = state["messages"]
+    last_msg = messages[-1]
+
+    retrieval_tool = _make_retrieval_tool(retriever, session_id)
+
+    tool_messages = []
+    for tc in last_msg.tool_calls:
+        logger.info("Executing tool %s with args: %s", tc["name"], tc["args"])
+        result = retrieval_tool.invoke(tc["args"])
+        tool_messages.append(ToolMessage(content=result, tool_call_id=tc["id"]))
+
+    return {"messages": tool_messages}
+
+
+# ── Node: Parse Reply ─────────────────────────────────────────────────
+
+
+def parse_reply(state: dict) -> dict:
+    """Extract the reply and action plan from the final LLM response."""
+    t0 = time.perf_counter()
+    session_id = state["session_id"]
+    messages = state["messages"]
+    last_msg = messages[-1]
+
+    raw = last_msg.content.strip()
     parsed = _parse_json(raw)
 
     reply_text = parsed.get("reply", raw)
     plan_data = parsed.get("plan", {})
     plan = ActionPlan(**plan_data) if plan_data.get("actions") else None
 
+    tool_called = any(isinstance(m, ToolMessage) for m in messages)
+
     elapsed = (time.perf_counter() - t0) * 1000
     output_data = {**parsed, "tool_called": tool_called}
     db.log_step(session_id, "companion_reply", elapsed, None, output_data)
     db.save_checkpoint(session_id, "post_companion", {"reply": reply_text, "plan": plan_data})
     logger.info(
-        "Companion reply generated (%.0fms, %d chars, tool_called=%s)",
-        elapsed, len(reply_text), tool_called,
+        "Reply parsed (%d chars, tool_called=%s)",
+        len(reply_text), tool_called,
     )
     return {"empathetic_reply": reply_text, "plan": plan}
 

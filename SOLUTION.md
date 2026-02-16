@@ -1,6 +1,6 @@
 # Wellbeing Companion — Solution Document
 
-> **Submission for:**  Real time Conversation with Barge In
+> **Submission for:**  Realtime Health Care Support
 > **Author:** Atufa Shireen
 > **Stack:** Python 3.12 · LangGraph · LiteLLM · FastAPI · Amazon Nova Sonic · SQLite
 
@@ -156,10 +156,14 @@ class WorkflowState(TypedDict, total=False):
     guardrail_result: Annotated[dict | None, _last]
 ```
 
-**Graph topology:**
+**Graph topology (with explicit tool-calling loop):**
 
 ```
-analyse_sentiment  →  companion_reply (with tool)  →  validate_output  →  END
+analyse_sentiment  →  call_llm ──[has tool_calls?]──→ execute_tools ──┐
+                          │                                            │
+                          │ (no)                              (loop back)
+                          ↓
+                     parse_reply  →  validate_output  →  END
 ```
 
 ### Node 1: Sentiment Analysis

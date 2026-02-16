@@ -1,20 +1,31 @@
 """LangGraph state-graph definition for the wellbeing workflow.
 
-Graph topology:
-  ┌──────────────┐
-  │ analyse_     │
-  │ sentiment    │
-  └──────┬───────┘
-         │
-  ┌──────▼───────┐
-  │ companion_   │  ← LLM decides whether to call
-  │ reply        │    retrieve_wellbeing_content tool
-  └──────┬───────┘
-         │
-  ┌──────▼───────┐
-  │ validate_    │
-  │ output       │
-  └──────────────┘
+Graph topology (with explicit tool-calling loop):
+
+  ┌──────────────────┐
+  │ analyse_         │   Extracts emotion, intensity, themes.
+  │ sentiment        │
+  └────────┬─────────┘
+           │
+  ┌────────▼─────────┐
+  │    call_llm      │   LLM call with tools bound.
+  └────────┬─────────┘
+           │
+     [has tool_calls?]
+      ╱           ╲
+    yes            no
+     ╱               ╲
+  ┌──▼───────────┐  ┌──▼───────────┐
+  │ execute_     │  │ parse_       │   Extract reply + plan from
+  │ tools        │  │ reply        │   final LLM response.
+  └──────┬───────┘  └──────┬───────┘
+         │                 │
+    (loop back             │
+     to call_llm)          │
+                  ┌────────▼─────────┐
+                  │ validate_        │   Guardrails safety check.
+                  │ output           │
+                  └──────────────────┘
 """
 
 from __future__ import annotations
@@ -23,7 +34,8 @@ import logging
 import time
 from typing import Annotated, Any, TypedDict
 
-from langgraph.graph import END, StateGraph
+from langchain_core.messages import BaseMessage
+from langgraph.graph import END, StateGraph, add_messages
 
 from src import database as db
 from src.models import (
@@ -35,7 +47,9 @@ from src.models import (
 )
 from src.workflow.nodes import (
     analyse_sentiment,
-    companion_reply,
+    call_llm,
+    execute_tools,
+    parse_reply,
     validate_output,
 )
 from src.workflow.retriever import WellbeingRetriever
@@ -62,23 +76,47 @@ class WorkflowState(TypedDict, total=False):
 
     # Filled progressively by nodes
     sentiment: Annotated[SentimentSignal | None, _last]
+    messages: Annotated[list[BaseMessage], add_messages]  # LLM conversation for tool loop
     empathetic_reply: Annotated[str, _last]
     plan: Annotated[ActionPlan | None, _last]
     guardrail_result: Annotated[dict | None, _last]
 
 
+# ── Routing function for conditional edge ──
+
+
+def _route_tool_calls(state: dict) -> str:
+    """If the last LLM message has tool_calls, route to tool execution."""
+    last_msg = state["messages"][-1]
+    if hasattr(last_msg, "tool_calls") and last_msg.tool_calls:
+        return "tools"
+    return "parse"
+
+
 def _build_graph() -> StateGraph:
-    """Construct the compiled LangGraph workflow."""
+    """Construct the compiled LangGraph workflow with explicit tool loop."""
 
     graph = StateGraph(WorkflowState)
 
     graph.add_node("analyse_sentiment", analyse_sentiment)
-    graph.add_node("companion_reply", companion_reply)
+    graph.add_node("call_llm", call_llm)
+    graph.add_node("execute_tools", execute_tools)
+    graph.add_node("parse_reply", parse_reply)
     graph.add_node("validate_output", validate_output)
 
     graph.set_entry_point("analyse_sentiment")
-    graph.add_edge("analyse_sentiment", "companion_reply")
-    graph.add_edge("companion_reply", "validate_output")
+    graph.add_edge("analyse_sentiment", "call_llm")
+
+    # Conditional: tool_calls present → execute tools, otherwise → parse final reply
+    graph.add_conditional_edges("call_llm", _route_tool_calls, {
+        "tools": "execute_tools",
+        "parse": "parse_reply",
+    })
+
+    # After tool execution, loop back to call_llm for the next LLM response
+    graph.add_edge("execute_tools", "call_llm")
+
+    graph.add_edge("parse_reply", "validate_output")
     graph.add_edge("validate_output", END)
 
     return graph.compile()
@@ -117,6 +155,7 @@ def run_workflow(
         "retriever": retriever,
         # placeholders filled by nodes
         "sentiment": None,
+        "messages": [],
         "empathetic_reply": "",
         "plan": None,
         "guardrail_result": None,

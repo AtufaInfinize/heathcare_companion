@@ -689,6 +689,7 @@ function removeTyping(id) {
    ================================================================ */
 const STEP_LABELS = {
   'analyse_sentiment': 'Sentiment Analysis',
+  'call_llm': 'LLM Call',
   'retrieve_content': 'Content Retrieval',
   'companion_reply': 'Companion Reply',
   'guardrails': 'Guardrails',
@@ -824,7 +825,7 @@ function renderSentimentCard(sentiments) {
 }
 
 function renderPerformanceCard(perf) {
-  const stepOrder = ['analyse_sentiment', 'retrieve_content', 'companion_reply', 'guardrails'];
+  const stepOrder = ['analyse_sentiment', 'call_llm', 'retrieve_content', 'companion_reply', 'guardrails'];
   const maxAvg = Math.max(...Object.values(perf.avg_durations), 1);
   const totalAvg = Object.values(perf.avg_durations).reduce((a, b) => a + b, 0);
 
